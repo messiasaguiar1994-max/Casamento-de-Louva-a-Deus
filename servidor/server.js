@@ -54,9 +54,13 @@ const server = http.createServer((req, res) => {
   if (p === '/') p = '/index.html';
   const file = path.normalize(path.join(DIST, p));
   if (!file.startsWith(DIST)) { res.writeHead(403); return res.end(); }
+  // etiqueta da versão: se o navegador já tem esta versão do jogo, não baixa de novo (economiza a franquia da Render)
+  let info; try { info = fs.statSync(file); } catch { res.writeHead(404); return res.end('não encontrado'); }
+  const etag = `"${info.size}-${Math.floor(info.mtimeMs)}"`;
+  if (req.headers['if-none-match'] === etag) { res.writeHead(304, { ETag: etag, 'Cache-Control': 'no-cache' }); return res.end(); }
   fs.readFile(file, (err, data) => {
     if (err) { res.writeHead(404); return res.end('não encontrado'); }
-    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache' });
+    res.writeHead(200, { 'Content-Type': TYPES[path.extname(file)] || 'application/octet-stream', 'Cache-Control': 'no-cache', ETag: etag });
     res.end(data);
   });
 });
